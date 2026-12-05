@@ -124,6 +124,7 @@ index 7ba309b..ba647a8 100644
 +static vm_offset_t s8ts_i2c, s8ts_alive, s8bat_i2c;
 +static int s8ts_sleep;
 +static uint32_t s8i2c_last;
++static unsigned s8i2c_limit = 20000;
 +static int s8ts_native;         /* sweetfb_native: iOS sees the whole panel */
 +static bool s8ts_down[S8TS_FINGERS];
 +static uint16_t s8ts_x[S8TS_FINGERS], s8ts_y[S8TS_FINGERS];
@@ -153,7 +154,7 @@ index 7ba309b..ba647a8 100644
 +static bool
 +s8i2c_wait_done(vm_offset_t bus)
 +{
-+	for (unsigned us = 0; us < 20000; us++) {
++	for (unsigned us = 0; us < s8i2c_limit; us++) {
 +		uint32_t s = a5touch_read(bus, 0x24);
 +		s8i2c_last = s;
 +		if (s & 0xf80u) {
@@ -389,21 +390,20 @@ index 7ba309b..ba647a8 100644
 +	}
 +	uint8_t func[3] = {0x30, 0x01, 0x00};                  /* TOUCH_FUNCTION = touch */
 +	uint8_t sense = 0x10;                                   /* SENSE_ON */
-+	bool ok = false;
-+	for (unsigned t = 1; t <= 5 && !ok; t++) {
-+		bool f = s8i2c_xfer(s8ts_i2c, S8TS_ADDR, func, 3, NULL, 0);
-+		uint32_t fs = s8i2c_last;
-+		bool s = f && s8i2c_xfer(s8ts_i2c, S8TS_ADDR, &sense, 1, NULL, 0);
-+		printf("S8 TOUCH: try %u func=%d (%#x) sense=%d (%#x)\n", t, f, fs, s, s8i2c_last);
-+		ok = s;
-+		if (!ok) {
-+			delay(20000);
-+		}
-+	}
-+	if (!ok) {
-+		printf("S8 TOUCH: enable sequence failed\n");
-+		return;
-+	}
++    bool f = s8i2c_xfer(s8ts_i2c, S8TS_ADDR, func, 3, NULL, 0);
++    delay(50000);
++    s8i2c_limit = 1000000;
++    bool s = s8i2c_xfer(s8ts_i2c, S8TS_ADDR, &sense, 1, NULL, 0);
++    uint32_t st = s8i2c_last;
++    s8i2c_limit = 20000;
++    delay(100000);
++    b[0] = 0;
++    bool r = s8ts_cmd_read(0x55, b, 1);
++    printf("S8 TOUCH: func=%d sense=%d (%#x) read=%d status=%#x\n", f, s, st, r, b[0]);
++    if (!f || !r) {
++        printf("S8 TOUCH: enable sequence failed\n");
++        return;
++    }
 +	if (kernel_thread_start(s8ts_thread, NULL, &thread) == KERN_SUCCESS) {
 +		thread_deallocate(thread);
 +	} else {
