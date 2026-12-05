@@ -1,0 +1,29 @@
+diff --git a/iokit/Kernel/arm/SweetBattery.cpp b/iokit/Kernel/arm/SweetBattery.cpp
+index 0535b28..02efbaa 100644
+--- a/iokit/Kernel/arm/SweetBattery.cpp
++++ b/iokit/Kernel/arm/SweetBattery.cpp
+@@ -18,7 +18,10 @@ extern "C" int dreamlte_battery_read(unsigned *percent, unsigned *mv, int *ma,
+     int *external, int *charging, int *full);
+ static inline int sweet_spmi_init(void) { return -1; }
+ static inline int sweet_spmi_read(unsigned, unsigned, uint8_t *) { return -1; }
+-#define SWEET_BAT_MAH 3000u
++/* Design capacity: 3000 mAh (S8) unless boot-arg batmah= says otherwise
++ * (make-boot.sh passes batmah=3300 for the Note8). */
++static uint32_t sweet_bat_mah = 3000u;
++#define SWEET_BAT_MAH sweet_bat_mah
+ #else
+ /* bsd/dev/sweet_spmi.c */
+ extern "C" int sweet_spmi_init(void);
+@@ -288,6 +291,12 @@ SweetBattery::start(IOService *provider)
+ 	int real = 0;
+ #endif
+ 	(void)PE_parse_boot_argn("sweetbattery", &real, sizeof(real));
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	uint32_t mah = 0;
++	if (PE_parse_boot_argn("batmah", &mah, sizeof(mah)) && mah >= 1000 && mah <= 10000) {
++		sweet_bat_mah = mah;
++	}
++#endif
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 	fReal = real == 1;
+ #else
