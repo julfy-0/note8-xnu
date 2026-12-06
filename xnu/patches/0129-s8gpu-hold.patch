@@ -1,0 +1,96 @@
+diff --git a/bsd/dev/a5xelte_touch.c b/bsd/dev/a5xelte_touch.c
+--- a/bsd/dev/a5xelte_touch.c
++++ b/bsd/dev/a5xelte_touch.c
+@@ -887,6 +887,28 @@
+ }
+ 
+ 
++static const char *s8g_stage = "not run";
++static uint32_t s8g_sum_id, s8g_sum_mmu;
++static int s8g_sum_ident = -2, s8g_sum_tables = -2;
++
++static void
++s8g_hold(uint32_t secs)
++{
++        uint64_t f, t0, t;
++        if (secs > 60) {
++                secs = 60;
++        }
++        __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
++        __asm__ volatile("isb; mrs %0, cntpct_el0" : "=r"(t0));
++        for (uint32_t i = 1; i <= secs; i++) {
++                printf("S8 GPU: HOLD %u/%u stage=[%s] GPU_ID=%#x mmu=%#x ident=%d tables=%d\n", i, secs, s8g_stage,
++                    s8g_sum_id, s8g_sum_mmu, s8g_sum_ident, s8g_sum_tables);
++                do {
++                        __asm__ volatile("isb; mrs %0, cntpct_el0" : "=r"(t));
++                } while (t - t0 < f * i);
++        }
++}
++
+ static inline void
+ s8g_wr(volatile uint32_t *g, uint32_t o, uint32_t v)
+ {
+@@ -1046,40 +1068,62 @@ s8g_tables(volatile uint32_t *g, vm_offset_t jobpage, uint32_t sm, uint32_t vabi
+ }
+ 
+ static void
+-s8gpu_jobs(volatile uint32_t *g, int level)
++s8gpu_jobs_inner(volatile uint32_t *g, int level)
+ {
+         uint32_t mmu = g[0x014 / 4], vabits = mmu & 0xff, pabits = (mmu >> 8) & 0xff, sm = 0;
+         vm_offset_t page = 0;
+         int ident = 0, tables = -1;
+ 
++        s8g_sum_id = g[0x000 / 4];
++        s8g_sum_mmu = mmu;
++        s8g_stage = "mmu check";
+         printf("S8 GPU: A7 mmu=%#x va=%u pa=%u shaders_hi=%#x\n", mmu, vabits, pabits, g[0x104 / 4]);
+         if (vabits < 35 || pabits < 36 || g[0x104 / 4] != 0) {
+                 printf("S8 GPU: A7 stop: too few address bits or shader mask above 32 bits\n");
+                 return;
+         }
++        s8g_stage = "reset";
+         printf("S8 GPU: A7 reset\n");
+         if (!s8g_reset(g)) {
+                 printf("S8 GPU: A7 reset failed raw=%#x\n", g[0x020 / 4]);
+                 return;
+         }
++        s8g_stage = "cores";
+         printf("S8 GPU: A7 reset ok\n");
+         if (!s8g_cores(g, &sm)) {
+                 printf("S8 GPU: A7 cores failed l2=%#x sh=%#x tl=%#x\n", g[0x160 / 4], g[0x140 / 4], g[0x150 / 4]);
+                 return;
+         }
++        s8g_stage = "alloc";
+         printf("S8 GPU: A7 cores on\n");
+         if (kmem_alloc(kernel_map, &page, PAGE_SIZE, KMA_KOBJECT | KMA_ZERO | KMA_DATA, VM_KERN_MEMORY_IOKIT) != KERN_SUCCESS) {
+                 printf("S8 GPU: A7 no page for jobs\n");
+                 return;
+         }
++        s8g_stage = "identity job";
+         s8g_as0(g, 0, 2);
+         ident = s8g_job(g, page, kvtophys(page), sm, "identity");
++        s8g_sum_ident = ident;
+         if (level >= 8) {
++                s8g_stage = "tables job";
+                 tables = s8g_tables(g, page, sm, vabits);
++                s8g_sum_tables = tables;
+         }
++        s8g_stage = "done";
+         printf("S8 GPU: RESULT ident=%d tables=%d\n", ident, tables);
+ }
+ 
++static void
++s8gpu_jobs(volatile uint32_t *g, int level)
++{
++        int hold = 0;
++        s8gpu_jobs_inner(g, level);
++        (void)PE_parse_boot_argn("s8hold", &hold, sizeof(hold));
++        if (hold > 0) {
++                s8g_hold((uint32_t)hold);
++        }
++}
++
+ static void
+ s8gpu_probe(void)
+ {
