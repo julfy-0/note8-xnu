@@ -1,18 +1,19 @@
 diff --git a/bsd/dev/a5xelte_touch.c b/bsd/dev/a5xelte_touch.c
-index 6deac1d..405c191 100644
+index 6deac1d..062a8ef 100644
 --- a/bsd/dev/a5xelte_touch.c
 +++ b/bsd/dev/a5xelte_touch.c
-@@ -13,6 +13,9 @@
+@@ -13,6 +13,10 @@
  #include <machine/machine_routines.h>
  #include <pexpert/pexpert.h>
  #include <pexpert/arm64/board_config.h>
 +#include <vm/vm_kern.h>
 +#include <arm/caches_internal.h>
-+#include <arm/pmap.h>
++extern uint64_t kvtophys(vm_offset_t va);
++extern boolean_t pmap_valid_address(uint64_t addr);
  
  extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
  extern void thread_terminate_self(void);
-@@ -882,6 +885,200 @@ dreamlte_battery_read(unsigned *percent, unsigned *mv, int *ma,
+@@ -882,6 +886,200 @@ dreamlte_battery_read(unsigned *percent, unsigned *mv, int *ma,
  	return (*mv >= 2800 && *mv <= 4600) ? 0 : -1;
  }
  
@@ -213,7 +214,7 @@ index 6deac1d..405c191 100644
  static void
  s8gpu_probe(void)
  {
-@@ -983,6 +1180,9 @@ s8gpu_probe(void)
+@@ -983,6 +1181,9 @@ s8gpu_probe(void)
                                          printf("S8 GPU: all shaders after %u polls ready=%#x trans=%#x raw=%#x\n", n, sr, tr2, g[0x020 / 4]);
                                      }
                                      printf("S8 GPU: pwron done raw=%#x status=%#x\n", g[0x020 / 4], g[0x034 / 4]);
