@@ -1,0 +1,169 @@
+diff --git a/bsd/dev/a5xelte_touch.c b/bsd/dev/a5xelte_touch.c
+index da4e502..eb384b1 100644
+--- a/bsd/dev/a5xelte_touch.c
++++ b/bsd/dev/a5xelte_touch.c
+@@ -916,7 +916,7 @@ s8g_hold(uint32_t secs)
+         __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
+         __asm__ volatile("isb; mrs %0, cntpct_el0" : "=r"(t0));
+         for (uint32_t i = 1; i <= secs; i++) {
+-                printf("S8 GPU: HOLD %u/%u stage=[%s] GPU_ID=%#x mmu=%#x ident=%d tables=%d\n", i, secs, s8g_stage,
++                printf("S8G HOLD %u/%u [%s] id=%#x mmu=%#x ident=%d tab=%d\n", i, secs, s8g_stage,
+                     s8g_sum_id, s8g_sum_mmu, s8g_sum_ident, s8g_sum_tables);
+                 do {
+                         __asm__ volatile("isb; mrs %0, cntpct_el0" : "=r"(t));
+@@ -949,7 +949,7 @@ s8g_reset(volatile uint32_t *g)
+         s8g_wr(g, 0x024, 1u << 8);
+         s8g_wr(g, 0x030, 1);
+         if (!s8g_wait(g, 0x020, 1u << 8, 1u << 8)) {
+-                printf("S8 GPU: A7 soft reset timeout raw=%#x, hard reset\n", g[0x020 / 4]);
++                printf("S8G soft reset timeout raw=%#x, hard reset\n", g[0x020 / 4]);
+                 s8g_wr(g, 0x030, 2);
+                 if (!s8g_wait(g, 0x020, 1u << 8, 1u << 8)) {
+                         return 0;
+@@ -965,7 +965,7 @@ s8g_cores(volatile uint32_t *g, uint32_t *sm)
+ {
+         uint32_t sh = g[0x100 / 4], tl = g[0x110 / 4], l2 = g[0x120 / 4];
+         *sm = sh;
+-        printf("S8 GPU: A7 power l2=%#x shaders=%#x tiler=%#x\n", l2, sh, tl);
++        printf("S8G power l2=%#x shaders=%#x tiler=%#x\n", l2, sh, tl);
+         s8g_wr(g, 0x1a0, l2);
+         if (!s8g_wait(g, 0x160, l2, l2)) {
+                 return 0;
+@@ -993,7 +993,7 @@ s8g_job(volatile uint32_t *g, vm_offset_t page, uint64_t gpu, uint32_t sm, const
+         job[10] = 6;
+         job[12] = 0xc0ffee01u;
+         FlushPoC_DcacheRegion(page, PAGE_SIZE);
+-        printf("S8 GPU: A7 job %s at %#llx\n", what, (unsigned long long)gpu);
++        printf("S8G job %s at %#llx\n", what, (unsigned long long)gpu);
+         s8g_wr(g, 0x1008, 0);
+         s8g_wr(g, 0x1004, 0xffffffffu);
+         s8g_wr(g, 0x1880 + 0x40, (uint32_t)gpu);
+@@ -1010,7 +1010,7 @@ s8g_job(volatile uint32_t *g, vm_offset_t page, uint64_t gpu, uint32_t sm, const
+         }
+         FlushPoC_DcacheRegion(page, PAGE_SIZE);
+         ok = (*target == 0xc0ffee01u);
+-        printf("S8 GPU: A7 job %s: jobraw=%#x js1status=%#x asfault=%#x word=%#x %s\n", what, raw,
++        printf("S8G job %s: jobraw=%#x js1status=%#x asfault=%#x word=%#x %s\n", what, raw,
+             g[(0x1880 + 0x24) / 4], g[(0x2400 + 0x1c) / 4], *target, ok ? "OK" : "NOT WRITTEN");
+         s8g_wr(g, 0x1004, 0xffffffffu);
+         return ok;
+@@ -1056,14 +1056,14 @@ s8g_tables(volatile uint32_t *g, vm_offset_t jobpage, uint32_t sm, uint32_t vabi
+         uint32_t ina = 55u - 35u;
+ 
+         if (!top || !mid || !bot) {
+-                printf("S8 GPU: A8 no memory for page tables\n");
++                printf("S8G8 no memory for page tables\n");
+                 return 0;
+         }
+         transtab = top_p;
+         if (vabits >= 40) {
+                 uint64_t *root = s8g_tpage(&root_p);
+                 if (!root) {
+-                        printf("S8 GPU: A8 no memory for level 0\n");
++                        printf("S8G8 no memory for level 0\n");
+                         return 0;
+                 }
+                 root[0] = top_p | 3ull;
+@@ -1077,7 +1077,7 @@ s8g_tables(volatile uint32_t *g, vm_offset_t jobpage, uint32_t sm, uint32_t vabi
+         FlushPoC_DcacheRegion((vm_offset_t)top, PAGE_SIZE);
+         FlushPoC_DcacheRegion((vm_offset_t)mid, PAGE_SIZE);
+         FlushPoC_DcacheRegion((vm_offset_t)bot, PAGE_SIZE);
+-        printf("S8 GPU: A8 tables transtab=%#llx levels=%d ina=%u\n", (unsigned long long)transtab, vabits >= 40 ? 4 : 3, ina);
++        printf("S8G8 tables transtab=%#llx levels=%d ina=%u\n", (unsigned long long)transtab, vabits >= 40 ? 4 : 3, ina);
+         s8g_as0(g, transtab, 6u | (ina << 6) | (1u << 24));
+         return s8g_job(g, jobpage, gva, sm, "tables");
+ }
+@@ -1092,27 +1092,27 @@ s8gpu_jobs_inner(volatile uint32_t *g, int level)
+         s8g_sum_id = g[0x000 / 4];
+         s8g_sum_mmu = mmu;
+         s8g_stage = "mmu check";
+-        printf("S8 GPU: A7 mmu=%#x va=%u pa=%u shaders_hi=%#x\n", mmu, vabits, pabits, g[0x104 / 4]);
++        printf("S8G mmu=%#x va=%u pa=%u shaders_hi=%#x\n", mmu, vabits, pabits, g[0x104 / 4]);
+         if (vabits < 35 || pabits < 36 || g[0x104 / 4] != 0) {
+-                printf("S8 GPU: A7 stop: too few address bits or shader mask above 32 bits\n");
++                printf("S8G stop: too few address bits or shader mask above 32 bits\n");
+                 return;
+         }
+         s8g_stage = "reset";
+-        printf("S8 GPU: A7 reset\n");
++        printf("S8G reset\n");
+         if (!s8g_reset(g)) {
+-                printf("S8 GPU: A7 reset failed raw=%#x\n", g[0x020 / 4]);
++                printf("S8G reset failed raw=%#x\n", g[0x020 / 4]);
+                 return;
+         }
+         s8g_stage = "cores";
+-        printf("S8 GPU: A7 reset ok\n");
++        printf("S8G reset ok\n");
+         if (!s8g_cores(g, &sm)) {
+-                printf("S8 GPU: A7 cores failed l2=%#x sh=%#x tl=%#x\n", g[0x160 / 4], g[0x140 / 4], g[0x150 / 4]);
++                printf("S8G cores failed l2=%#x sh=%#x tl=%#x\n", g[0x160 / 4], g[0x140 / 4], g[0x150 / 4]);
+                 return;
+         }
+         s8g_stage = "alloc";
+-        printf("S8 GPU: A7 cores on\n");
++        printf("S8G cores on\n");
+         if (kmem_alloc(kernel_map, &page, PAGE_SIZE, KMA_KOBJECT | KMA_ZERO | KMA_DATA, VM_KERN_MEMORY_IOKIT) != KERN_SUCCESS) {
+-                printf("S8 GPU: A7 no page for jobs\n");
++                printf("S8G no page for jobs\n");
+                 return;
+         }
+         s8g_stage = "identity job";
+@@ -1125,7 +1125,7 @@ s8gpu_jobs_inner(volatile uint32_t *g, int level)
+                 s8g_sum_tables = tables;
+         }
+         s8g_stage = "done";
+-        printf("S8 GPU: RESULT ident=%d tables=%d\n", ident, tables);
++        printf("S8G RESULT ident=%d tables=%d\n", ident, tables);
+ }
+ 
+ static void
+@@ -1150,15 +1150,12 @@ s8gpu_probe(void)
+         vm_offset_t cmu = ml_io_map(0x13800000u, 0x1000);
+         printf("S8 GPU: pmu map %d cmu map %d\n", pmu != 0, cmu != 0);
+         if (pmu) {
+-                printf("S8 GPU: read pd_g3d cfg\n");
+                 uint32_t cfg = a5touch_read(pmu, 0x40e0);
+                 printf("S8 GPU: pd_g3d cfg=%#x\n", cfg);
+-                printf("S8 GPU: read pd_g3d status\n");
+                 uint32_t st = a5touch_read(pmu, 0x40e4);
+                 printf("S8 GPU: pd_g3d status=%#x\n", st);
+         }
+         if (cmu) {
+-                printf("S8 GPU: read cmu\n");
+                 uint32_t m = a5touch_read(cmu, 0x100);
+                 uint32_t p0 = a5touch_read(cmu, 0x140);
+                 uint32_t p2 = a5touch_read(cmu, 0x148);
+@@ -1168,7 +1165,6 @@ s8gpu_probe(void)
+                 vm_offset_t gpu = ml_io_map(0x13900000u, 0x5000);
+                 printf("S8 GPU: gpu map %d\n", gpu != 0);
+                 if (gpu) {
+-                        printf("S8 GPU: read GPU_ID\n");
+                         uint32_t id = a5touch_read(gpu, 0x000);
+                         printf("S8 GPU: GPU_ID=%#x\n", id);
+                         if (on >= 3) {
+@@ -1180,7 +1176,6 @@ s8gpu_probe(void)
+                                 {"L2_PRESENT_LO", 0x120},
+                             };
+                             for (unsigned i = 0; i < sizeof(s8gpu_regs) / sizeof(s8gpu_regs[0]); i++) {
+-                                printf("S8 GPU: read %s\n", s8gpu_regs[i].n);
+                                 uint32_t v = a5touch_read(gpu, s8gpu_regs[i].o);
+                                 printf("S8 GPU: %s=%#x\n", s8gpu_regs[i].n, v);
+                             }
+diff --git a/iokit/Kernel/arm/hid/SweetHID.cpp b/iokit/Kernel/arm/hid/SweetHID.cpp
+index ee3d024..eef56b9 100644
+--- a/iokit/Kernel/arm/hid/SweetHID.cpp
++++ b/iokit/Kernel/arm/hid/SweetHID.cpp
+@@ -579,10 +579,10 @@ s8_hid_diag_key(int key, int down)
+                 for (int i = 0; i < 8; i++) {
+                         base[i] = now[i];
+                 }
+-                IOLog("S8DIAG baseline saved\n");
++                IOLog("S8DIAG base\n");
+                 return;
+         }
+-        panic("S8DIAG kernel: reports=%u loops=%u err=%u int=%u | hid: touch_calls=%u touch_clients=%u opens=%u closes=%u | since baseline: reports=%u loops=%u calls=%u",
++        panic("S8DIAG rep=%u loop=%u err=%u int=%u | calls=%u cli=%u open=%u close=%u | d rep=%u loop=%u calls=%u",
+             now[0], now[1], now[2], now[3], now[4], now[5], now[6], now[7],
+             now[0] - base[0], now[1] - base[1], now[4] - base[4]);
+ }
