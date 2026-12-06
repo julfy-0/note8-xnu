@@ -92,7 +92,7 @@ index 7ba309b..ba647a8 100644
  
  extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
  extern void thread_terminate_self(void);
-@@ -615,10 +616,358 @@ a5touch_start_early(vm_offset_t nfc, vm_offset_t alive)
+@@ -615,10 +616,367 @@ a5touch_start_early(vm_offset_t nfc, vm_offset_t alive)
  	}
  }
  
@@ -386,6 +386,15 @@ index 7ba309b..ba647a8 100644
 +                uint32_t p0 = a5touch_read(cmu, 0x140);
 +                uint32_t p2 = a5touch_read(cmu, 0x148);
 +                printf("S8 GPU: cmu mux=%#x pll0=%#x pll2=%#x\n", m, p0, p2);
++        }
++        if (on >= 2) {
++                vm_offset_t gpu = ml_io_map(0x13900000u, 0x5000);
++                printf("S8 GPU: gpu map %d\n", gpu != 0);
++                if (gpu) {
++                        printf("S8 GPU: read GPU_ID\n");
++                        uint32_t id = a5touch_read(gpu, 0x000);
++                        printf("S8 GPU: GPU_ID=%#x\n", id);
++                }
 +        }
 +        printf("S8 GPU: probe done\n");
 +}
