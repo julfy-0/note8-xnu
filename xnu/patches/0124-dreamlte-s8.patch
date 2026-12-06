@@ -92,7 +92,7 @@ index 7ba309b..ba647a8 100644
  
  extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
  extern void thread_terminate_self(void);
-@@ -615,10 +616,329 @@ a5touch_start_early(vm_offset_t nfc, vm_offset_t alive)
+@@ -615,10 +616,358 @@ a5touch_start_early(vm_offset_t nfc, vm_offset_t alive)
  	}
  }
  
@@ -363,12 +363,41 @@ index 7ba309b..ba647a8 100644
 +}
 +
 +static void
++s8gpu_probe(void)
++{
++        int on = 0;
++        if (!PE_parse_boot_argn("s8gpu", &on, sizeof(on)) || !on) {
++                return;
++        }
++        vm_offset_t pmu = ml_io_map(0x16480000u, 0x10000);
++        vm_offset_t cmu = ml_io_map(0x13800000u, 0x1000);
++        printf("S8 GPU: pmu map %d cmu map %d\n", pmu != 0, cmu != 0);
++        if (pmu) {
++                printf("S8 GPU: read pd_g3d cfg\n");
++                uint32_t cfg = a5touch_read(pmu, 0x40e0);
++                printf("S8 GPU: pd_g3d cfg=%#x\n", cfg);
++                printf("S8 GPU: read pd_g3d status\n");
++                uint32_t st = a5touch_read(pmu, 0x40e4);
++                printf("S8 GPU: pd_g3d status=%#x\n", st);
++        }
++        if (cmu) {
++                printf("S8 GPU: read cmu\n");
++                uint32_t m = a5touch_read(cmu, 0x100);
++                uint32_t p0 = a5touch_read(cmu, 0x140);
++                uint32_t p2 = a5touch_read(cmu, 0x148);
++                printf("S8 GPU: cmu mux=%#x pll0=%#x pll2=%#x\n", m, p0, p2);
++        }
++        printf("S8 GPU: probe done\n");
++}
++
++static void
 +dreamlte_touch_start(void)
 +{
 +	uint8_t b[11] = {0};
 +	thread_t thread;
 +	int enabled = 1;
 +	(void)PE_parse_boot_argn("s8touch", &enabled, sizeof(enabled));
++        s8gpu_probe();
 +	(void)PE_parse_boot_argn("sweetfb_native", &s8ts_native, sizeof(s8ts_native));
 +	if (!enabled) {
 +		printf("S8 TOUCH: disabled\n");
