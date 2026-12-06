@@ -92,7 +92,7 @@ index 7ba309b..ba647a8 100644
  
  extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
  extern void thread_terminate_self(void);
-@@ -615,10 +616,420 @@ a5touch_start_early(vm_offset_t nfc, vm_offset_t alive)
+@@ -615,10 +616,437 @@ a5touch_start_early(vm_offset_t nfc, vm_offset_t alive)
  	}
  }
  
@@ -444,6 +444,23 @@ index 7ba309b..ba647a8 100644
 +                                            }
 +                                        }
 +                                        printf("S8 GPU: shader after %u polls ready=%#x tiler=%#x trans=%#x\n", n, sr, tl, tr2);
++                                    }
++                                    if (on >= 6) {
++                                        uint32_t pres = g[0x100 / 4];
++                                        uint32_t want = pres & ~g[0x140 / 4];
++                                        printf("S8 GPU: all shaders pres=%#x want=%#x\n", pres, want);
++                                        if (want) {
++                                            g[0x180 / 4] = want;
++                                            __asm__ volatile("dsb sy" ::: "memory");
++                                        }
++                                        for (n = 0; n < 200000; n++) {
++                                            sr = g[0x140 / 4];
++                                            tr2 = g[0x200 / 4];
++                                            if ((sr & pres) == pres && !tr2) {
++                                                break;
++                                            }
++                                        }
++                                        printf("S8 GPU: all shaders after %u polls ready=%#x trans=%#x raw=%#x\n", n, sr, tr2, g[0x020 / 4]);
 +                                    }
 +                                    printf("S8 GPU: pwron done raw=%#x status=%#x\n", g[0x020 / 4], g[0x034 / 4]);
 +                                }
